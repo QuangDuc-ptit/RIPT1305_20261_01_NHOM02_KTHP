@@ -1,0 +1,55 @@
+# CƠ SỞ LÝ THUYẾT
+
+## 1. Data Silos là gì?
+
+Data Silos (ốc đảo dữ liệu) là tình trạng dữ liệu được lưu trữ và quản lý riêng biệt trong các hệ thống khác nhau, khiến việc chia sẻ và trao đổi thông tin giữa các hệ thống gặp khó khăn.
+
+Trong phạm vi đề tài, hệ thống Academic quản lý thông tin sinh viên, trong khi hệ thống LMS quản lý tài khoản và hoạt động học tập của sinh viên. Hai hệ thống sử dụng cơ sở dữ liệu riêng biệt nên thông tin không tự động đồng bộ với nhau.
+
+Ví dụ: Một sinh viên thay đổi địa chỉ email trên hệ thống Academic nhưng hệ thống LMS vẫn lưu địa chỉ email cũ. Khi đó, dữ liệu giữa hai hệ thống không còn thống nhất.
+
+## 2. Nguyên nhân gây ra tình trạng dữ liệu không đồng nhất
+
+Tình trạng dữ liệu không đồng nhất giữa các hệ thống có thể xuất phát từ một số nguyên nhân sau:
+
+- **Hệ thống hoạt động độc lập:** Mỗi hệ thống sử dụng cơ sở dữ liệu riêng và không có cơ chế trao đổi dữ liệu tự động.
+- **Cập nhật dữ liệu không đồng thời:** Khi thông tin sinh viên thay đổi ở một hệ thống, hệ thống còn lại không được cập nhật ngay lập tức.
+- **Thiếu cơ chế đồng bộ:** Các hệ thống chưa có API hoặc dịch vụ trung gian để truyền nhận dữ liệu.
+- **Không xác định rõ nguồn dữ liệu chính:** Các hệ thống có thể cùng lưu trữ và chỉnh sửa một thông tin nhưng không có quy định hệ thống nào chịu trách nhiệm về dữ liệu đó.
+
+Trong đề tài, tình trạng này được mô phỏng bằng cách thay đổi email của 4 sinh viên trên Academic trong khi dữ liệu tương ứng trên LMS vẫn giữ nguyên. Điều này tạo ra sự sai lệch thông tin giữa hai hệ thống.
+
+## 3. Data Ownership là gì?
+
+Data Ownership (quyền sở hữu dữ liệu) là việc xác định hệ thống hoặc bộ phận chịu trách nhiệm quản lý, cập nhật và đảm bảo tính chính xác của một loại dữ liệu nhất định.
+
+Việc xác định quyền sở hữu dữ liệu giúp tránh tình trạng nhiều hệ thống cùng chỉnh sửa một thông tin mà không có sự thống nhất.
+
+Trong đề tài này, quyền sở hữu dữ liệu được phân chia như sau:
+
+- **Academic:** Chịu trách nhiệm quản lý thông tin gốc của sinh viên, bao gồm mã số sinh viên, họ tên, email, lớp và trạng thái sinh viên.
+- **LMS:** Quản lý tài khoản và các thông tin phục vụ hoạt động học tập, đồng thời tiếp nhận thông tin sinh viên được đồng bộ từ Academic.
+- **Sync Service:** Đảm nhiệm việc trao đổi và đồng bộ dữ liệu giữa Academic và LMS.
+
+Việc phân chia rõ quyền sở hữu giúp xác định hệ thống nào có quyền cập nhật dữ liệu gốc và hệ thống nào có trách nhiệm tiếp nhận dữ liệu.
+
+## 4. Vì sao Academic là Source of Truth?
+
+Source of Truth (nguồn dữ liệu chuẩn) là hệ thống được xác định là nơi lưu trữ và quản lý dữ liệu chính thức, được các hệ thống khác tin cậy khi cần lấy hoặc đối chiếu thông tin.
+
+Trong phạm vi đề tài, Academic được lựa chọn làm Source of Truth đối với thông tin sinh viên vì:
+
+- Academic là hệ thống chuyên trách quản lý hồ sơ sinh viên.
+- Các thông tin như MSSV, họ tên, email và lớp học được quản lý tập trung tại Academic.
+- Khi sinh viên có thay đổi thông tin cá nhân, dữ liệu gốc sẽ được cập nhật tại Academic.
+- LMS sẽ tiếp nhận thông tin từ Academic thông qua Sync Service thay vì tự ý thay đổi dữ liệu gốc.
+
+Ví dụ: Khi sinh viên SV002 thay đổi email từ `binh.tran@uni.edu.vn` thành `binh.new@uni.edu.vn` trên Academic, hệ thống LMS cần được đồng bộ để cập nhật email mới.
+
+Như vậy, việc lựa chọn Academic làm Source of Truth giúp đảm bảo các hệ thống sử dụng cùng một nguồn thông tin chuẩn, hạn chế sai lệch và nâng cao tính nhất quán của dữ liệu.
+
+## 5. Kết luận
+
+Data Silos là một trong những nguyên nhân dẫn đến tình trạng dữ liệu phân tán và không đồng nhất giữa các hệ thống độc lập. Để giải quyết vấn đề này, cần xác định rõ quyền sở hữu dữ liệu, lựa chọn Source of Truth và xây dựng cơ chế đồng bộ giữa các hệ thống.
+
+Trong đề tài, Academic đóng vai trò là nguồn dữ liệu chuẩn về sinh viên, LMS là hệ thống tiếp nhận dữ liệu và Sync Service đảm nhiệm việc đồng bộ. Sự kết hợp giữa ba thành phần giúp giảm thiểu sai lệch thông tin và nâng cao khả năng tích hợp giữa các hệ thống độc lập.
