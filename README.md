@@ -1,8 +1,14 @@
 # Tích hợp dữ liệu Academic và LMS
 
 Dự án mô phỏng đồng bộ dữ liệu sinh viên một chiều từ hệ thống Academic sang
-LMS thông qua Sync Service. Academic là nguồn dữ liệu gốc; mỗi hệ thống dùng
-một cơ sở dữ liệu SQLite riêng.
+LMS thông qua Sync Service. Academic là nguồn dữ liệu gốc; các dịch vụ được
+xây dựng bằng Flask và Academic, LMS sử dụng hai cơ sở dữ liệu MySQL độc lập.
+
+## Công nghệ
+
+- Python và Flask cho các API Academic, LMS và Sync Service.
+- MySQL với một cơ sở dữ liệu riêng cho Academic và một cơ sở dữ liệu riêng
+  cho LMS.
 
 ## Cấu trúc
 
