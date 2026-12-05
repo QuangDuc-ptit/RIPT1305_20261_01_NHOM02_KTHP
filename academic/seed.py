@@ -1,4 +1,4 @@
-"""Insert the 12 demonstration students into TiDB; this script is not automatic."""
+"""Insert the 12 demonstration students into local MySQL academic_db; this script is not automatic."""
 
 from datetime import datetime, timezone
 
@@ -32,7 +32,7 @@ def seed_students():
                 [(*student, now) for student in STUDENTS],
             )
         connection.commit()
-        print(f"Inserted {len(STUDENTS)} Academic demonstration students into TiDB.")
+        print(f"Inserted {len(STUDENTS)} Academic demonstration students into local MySQL.")
     except Exception:
         connection.rollback()
         raise
