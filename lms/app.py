@@ -30,6 +30,15 @@ def error(code, message, status):
     }), status
 
 
+def database_error_response():
+    app.logger.exception("LMS database operation failed")
+    return error(
+        "INTERNAL_SERVER_ERROR",
+        "Internal server error",
+        500
+    )
+
+
 @app.route("/", methods=["GET"])
 def home():
     return success({
@@ -40,10 +49,12 @@ def home():
 
 @app.route("/users/<mssv>", methods=["GET"])
 def get_user(mssv):
-    conn = get_connection()
-    cursor = conn.cursor(dictionary=True)
+    conn = None
+    cursor = None
 
     try:
+        conn = get_connection()
+        cursor = conn.cursor(dictionary=True)
         cursor.execute(
             "SELECT * FROM lms_users WHERE mssv = %s",
             (mssv,)
@@ -62,9 +73,14 @@ def get_user(mssv):
 
         return success(student)
 
+    except (mysql.connector.Error, KeyError, ValueError):
+        return database_error_response()
+
     finally:
-        cursor.close()
-        conn.close()
+        if cursor is not None:
+            cursor.close()
+        if conn is not None:
+            conn.close()
 
 
 @app.route("/users/<mssv>", methods=["PUT"])
@@ -145,10 +161,12 @@ def upsert_user(mssv):
             400
         )
 
-    conn = get_connection()
-    cursor = conn.cursor(dictionary=True)
+    conn = None
+    cursor = None
 
     try:
+        conn = get_connection()
+        cursor = conn.cursor(dictionary=True)
         cursor.execute("""
             SELECT mssv FROM lms_users
             WHERE mssv = %s FOR UPDATE
@@ -189,17 +207,16 @@ def upsert_user(mssv):
 
         return success(student, 200 if existed else 201)
 
-    except mysql.connector.Error:
-        conn.rollback()
-        return error(
-            "INTERNAL_ERROR",
-            "Khong the luu du lieu",
-            500
-        )
+    except (mysql.connector.Error, KeyError, ValueError):
+        if conn is not None:
+            conn.rollback()
+        return database_error_response()
 
     finally:
-        cursor.close()
-        conn.close()
+        if cursor is not None:
+            cursor.close()
+        if conn is not None:
+            conn.close()
 @app.route("/admin/simulate_down", methods=["POST"])
 def simulate_down():
     global SIMULATE_DOWN
