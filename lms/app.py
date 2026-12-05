@@ -1,13 +1,17 @@
 import os
 import re
 import mysql.connector
+from pathlib import Path
+from dotenv import load_dotenv
 from datetime import datetime
 from flask import Flask, jsonify, request
 from database import get_connection
 
+load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+
 app = Flask(__name__)
 API_KEY = os.environ["LMS_API_KEY"]
-
+SIMULATE_DOWN = False
 
 def success(data, status=200):
     return jsonify({
@@ -196,7 +200,46 @@ def upsert_user(mssv):
     finally:
         cursor.close()
         conn.close()
+@app.route("/admin/simulate_down", methods=["POST"])
+def simulate_down():
+    global SIMULATE_DOWN
 
+    if not API_KEY or request.headers.get("X-API-Key") != API_KEY:
+        return error(
+            "UNAUTHORIZED",
+            "API Key khong hop le",
+            401
+        )
+
+    data = request.get_json(silent=True)
+
+    if (
+        not isinstance(data, dict)
+        or not isinstance(data.get("down"), bool)
+    ):
+        return error(
+            "VALIDATION_ERROR",
+            "Truong down phai la boolean",
+            400
+        )
+
+    SIMULATE_DOWN = data["down"]
+
+    return success({
+        "down": SIMULATE_DOWN
+    })
+
+
+@app.before_request
+def check_system_status():
+    if SIMULATE_DOWN and request.endpoint in (
+        "get_user", "upsert_user"
+    ):
+        return error(
+            "SERVICE_UNAVAILABLE",
+            "LMS unavailable",
+            503
+        )
 
 if __name__ == "__main__":
     app.run(
