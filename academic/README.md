@@ -1,17 +1,16 @@
 # Academic – TV2
 
-Academic is the student-profile service for the systems integration project. TV2 owns the authoritative student record; TV1 Sync can read changes through the API, and TV3 LMS can consume them under the group's integration agreement.
+Academic là dịch vụ quản lý hồ sơ sinh viên của dự án. Dữ liệu được lưu trong MySQL local, database `academic_db`. API chạy tại cổng `5001`.
 
-## Technology
+## Công nghệ
 
-- Python and Flask
-- TiDB Cloud using PyMySQL
-- `.env` configuration loaded with `python-dotenv`
-- TLS certificate and hostname verification for TiDB
+- Python và Flask
+- MySQL local, kết nối bằng PyMySQL
+- Cấu hình trong `.env`, được nạp bằng `python-dotenv`
 
-`academic.db`, if present, is retained only as a legacy backup. The API, seed script, and inconsistency demo use TiDB and do not read that SQLite file.
+Dữ liệu Academic cũ đã được chuyển sang MySQL local. Nếu có file `academic.db`, đó là file SQLite cũ; ứng dụng, seed và script mô phỏng không đọc file này.
 
-## Project structure
+## Cấu trúc thư mục
 
 ```text
 academic/
@@ -20,48 +19,64 @@ academic/
 ├── seed.py
 ├── make_inconsistency.py
 ├── requirements.txt
-├── .env                 # local secrets; do not commit
-├── academic.db          # legacy backup only, if present
+├── .env.example          # file mẫu cấu hình
+├── .env                  # thông tin cấu hình riêng; không commit
 └── docs/
     ├── API_CONTRACT.md
     └── ERD.md
 ```
 
-## Setup
+## Cài đặt và chạy
 
-1. Create and activate a Python virtual environment using your normal Python workflow.
-2. Install dependencies with `pip install -r requirements.txt`.
-3. Configure `.env` with these variable names. Keep actual secret values local:
+1. Cài đặt và khởi động MySQL local. Tài khoản MySQL cần có quyền tạo và sử dụng database `academic_db`, đồng thời đọc và ghi bảng trong database này.
+2. Tạo và kích hoạt môi trường ảo Python theo cách bạn thường dùng.
+3. Từ thư mục `academic`, cài các thư viện cần thiết:
 
-   ```dotenv
-   TIDB_HOST=your-cluster-host
-   TIDB_PORT=4000
-   TIDB_USER=your-database-user
-   TIDB_PASSWORD=your-database-password
-   TIDB_CA=path/to/ca.pem
+   ```powershell
+   python -m pip install -r requirements.txt
    ```
 
-   The configured user needs access to `academic_db`. TLS CA and server identity verification are enabled by the application.
+4. Sao chép file `.env.example` thành `.env` trong thư mục này:
 
-4. In a TiDB SQL session, execute `schema.sql` to create the database and `students` table. This step changes the target database; do it only in the intended environment.
-5. To load the 12 demonstration records when needed, run `python seed.py`. This is an insert-only seed and will fail on duplicate MSSV or email; it is not run automatically.
-6. Start the local API with `python app.py`. It listens at `http://127.0.0.1:5001`.
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+
+   Điền cấu hình MySQL local vào `.env`: `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`. Tên database được cố định là `academic_db`. Không chia sẻ hoặc commit `.env`.
+
+5. Khởi tạo bảng bằng MySQL client từ thư mục `academic`. Ví dụ trong PowerShell:
+
+   ```powershell
+   Get-Content -Raw .\schema.sql | mysql --host=127.0.0.1 --port=3306 --user=YOUR_MYSQL_USER --password
+   ```
+
+   MySQL sẽ yêu cầu nhập mật khẩu. Kiểm tra đúng máy chủ trước khi chạy. Schema tạo database và bảng nếu chưa có; không tự sao chép dữ liệu cũ.
+
+6. Chạy Academic từ thư mục `academic`:
+
+   ```powershell
+   python app.py
+   ```
+
+   API lắng nghe tại `http://127.0.0.1:5001`.
 
 ## API
 
-- `GET /students` – list students.
-- `GET /students?updated_after=2026-12-04T10:00:00Z` – list records changed strictly after the given ISO 8601 instant.
-- `GET /students/{mssv}` – retrieve one student.
-- `PUT /students/{mssv}` – update one or more of `full_name`, `email`, `class`, `status`.
+- `GET /students` – lấy danh sách sinh viên.
+- `GET /students?updated_after=2026-12-04T10:00:00Z` – lấy các bản ghi được cập nhật sau thời điểm chỉ định.
+- `GET /students/{mssv}` – lấy thông tin một sinh viên.
+- `PUT /students/{mssv}` – cập nhật một hoặc nhiều trường `full_name`, `email`, `class`, `status`.
 
-Responses and status codes are documented in [docs/API_CONTRACT.md](docs/API_CONTRACT.md). The group should compare this contract with its confirmed integration agreement before connecting TV1 and TV3.
+Chi tiết request, response và mã trạng thái nằm trong [docs/API_CONTRACT.md](docs/API_CONTRACT.md). Việc chuyển cấu hình database không thay đổi API contract.
 
-## Data inconsistency demonstration
+## Dữ liệu mẫu và mô phỏng không nhất quán
 
-After the demo records exist in TiDB, `python make_inconsistency.py` changes the four configured Academic emails (SV002, SV004, SV006, SV008) in one transaction and updates their timestamps. Any pre-existing LMS copies remain unchanged until the integration flow synchronizes them. Run this only in a demo environment where those records exist and you intend to update them. The script is not run automatically.
+`python seed.py` chèn 12 bản ghi demo. Đây là thao tác chỉ thêm dữ liệu; script sẽ lỗi nếu MSSV hoặc email đã tồn tại và không tự chạy khi khởi động ứng dụng.
 
-## Operational notes
+Sau khi có dữ liệu demo, `python make_inconsistency.py` đổi email của bốn sinh viên SV002, SV004, SV006 và SV008 trong một transaction, đồng thời cập nhật thời gian sửa đổi. Script không đổi dữ liệu đã có trên LMS. Chỉ chạy các script này khi chủ động muốn thay đổi dữ liệu trong database đang cấu hình.
 
-- The application, seed, and inconsistency script all connect to TiDB via `app.get_db()`.
-- No command in this repository automatically creates or modifies external LMS data.
-- Do not commit `.env` or expose its values in logs or reports.
+## Ghi chú
+
+- Ứng dụng, seed và script mô phỏng cùng dùng cấu hình MySQL local qua `app.get_db()`.
+- `schema.sql` dùng cú pháp MySQL, InnoDB và `utf8mb4`.
+- `.env`, file database và dump được bỏ qua trong Git theo `academic/.gitignore`. Không đưa thông tin đăng nhập thật vào mã nguồn.
