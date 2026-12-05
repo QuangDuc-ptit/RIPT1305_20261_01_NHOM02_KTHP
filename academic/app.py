@@ -1,39 +1,37 @@
 import os
 from datetime import datetime, timezone
+from pathlib import Path
 
 import pymysql
 from pymysql.cursors import DictCursor
 from dotenv import load_dotenv
 from flask import Flask, jsonify, request
 
-load_dotenv()
+load_dotenv(Path(__file__).with_name(".env"))
 
 app = Flask(__name__)
 
 
 def get_db():
-    """Open a TLS-verified connection to the Academic TiDB database."""
-    required = ("TIDB_HOST", "TIDB_PORT", "TIDB_USER", "TIDB_PASSWORD", "TIDB_CA")
+    """Open a connection to the local MySQL Academic database."""
+    required = ("MYSQL_HOST", "MYSQL_PORT", "MYSQL_USER", "MYSQL_PASSWORD")
     missing = [name for name in required if not os.getenv(name)]
     if missing:
-        raise RuntimeError("Missing TiDB configuration: " + ", ".join(missing))
+        raise RuntimeError("Missing MySQL configuration: " + ", ".join(missing))
 
     try:
-        port = int(os.environ["TIDB_PORT"])
+        port = int(os.environ["MYSQL_PORT"])
     except ValueError as error:
-        raise RuntimeError("TIDB_PORT must be an integer") from error
+        raise RuntimeError("MYSQL_PORT must be an integer") from error
 
     return pymysql.connect(
-        host=os.environ["TIDB_HOST"],
+        host=os.environ["MYSQL_HOST"],
         port=port,
-        user=os.environ["TIDB_USER"],
-        password=os.environ["TIDB_PASSWORD"],
+        user=os.environ["MYSQL_USER"],
+        password=os.environ["MYSQL_PASSWORD"],
         database="academic_db",
         charset="utf8mb4",
         cursorclass=DictCursor,
-        ssl_ca=os.environ["TIDB_CA"],
-        ssl_verify_cert=True,
-        ssl_verify_identity=True,
         connect_timeout=20,
         autocommit=False,
     )

@@ -1,4 +1,4 @@
--- Create the Academic database objects in TiDB Cloud.
+-- Create the Academic database objects in local MySQL.
 CREATE DATABASE IF NOT EXISTS academic_db
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_unicode_ci;
@@ -15,4 +15,6 @@ CREATE TABLE IF NOT EXISTS students (
   PRIMARY KEY (mssv),
   UNIQUE KEY uq_students_email (email),
   KEY idx_students_updated_at (updated_at)
-);
+) ENGINE=InnoDB
+  DEFAULT CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
