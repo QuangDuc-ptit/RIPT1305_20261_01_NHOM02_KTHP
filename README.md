@@ -16,7 +16,8 @@ xây dựng bằng Flask và Academic, LMS sử dụng hai cơ sở dữ liệu 
 - `academic/`: API và dữ liệu hệ thống nguồn (TV2).
 - `lms/`: API và dữ liệu hệ thống đích (TV3).
 - `sync/`: dịch vụ đồng bộ, kiểm tra dữ liệu và ghi nhật ký (TV1 - nhóm trưởng).
-- `docs/`: [hợp đồng API](docs/api-contract.md), sơ đồ kiến trúc, báo cáo và minh chứng.
+- `docs/`: [hợp đồng API](docs/api-contract.md), [kiến trúc](docs/architecture.md),
+  [lý thuyết tích hợp](docs/integration-theory.md), báo cáo và minh chứng.
 
 ## Cài môi trường
 
