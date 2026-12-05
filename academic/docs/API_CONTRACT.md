@@ -1,6 +1,32 @@
 # Academic API Contract
 
-Base URL for local development: `http://127.0.0.1:5001`. All successful responses and documented errors use JSON. Timestamps are UTC ISO 8601 values ending in `Z`.
+Base URL for local development: `http://127.0.0.1:5001`. All responses are JSON.
+
+## Response format
+
+Successful responses use the shared envelope:
+
+```json
+{
+  "ok": true,
+  "data": {}
+}
+```
+
+`data` is an array for a student list and an object for a single student.
+Errors use this envelope:
+
+```json
+{
+  "ok": false,
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Invalid updated_after timestamp"
+  }
+}
+```
+
+Error responses do not include stack traces, database details, or connection information.
 
 ## Student representation
 
@@ -15,17 +41,19 @@ Base URL for local development: `http://127.0.0.1:5001`. All successful response
 }
 ```
 
+Timestamps are UTC ISO 8601 strings ending in `Z`.
+
 ## `GET /students`
 
-Returns an array of student objects, sorted by `mssv`.
+Returns students sorted by `mssv` when no query parameter is supplied.
 
 Optional query parameter: `updated_after=<ISO-8601 timestamp>`. When supplied, returns records whose `updated_at` is strictly later than that instant, sorted by `updated_at` and `mssv`.
 
 | Status | Response |
 |---:|---|
-| 200 | JSON array; empty array when no records match. |
-| 400 | `{"error":"Invalid updated_after timestamp"}` for an invalid timestamp. |
-| 500 | `{"error":"Database connection failed"}` or `{"error":"Database operation failed"}`. |
+| 200 | `{"ok":true,"data":[...]}`; `data` is an empty array when no records match. |
+| 400 | `VALIDATION_ERROR` when `updated_after` is invalid. |
+| 500 | `INTERNAL_SERVER_ERROR` when the database connection or operation fails. |
 
 ## `GET /students/{mssv}`
 
@@ -33,13 +61,13 @@ Returns one student object.
 
 | Status | Response |
 |---:|---|
-| 200 | Student object. |
-| 404 | `{"error":"Student not found"}`. |
-| 500 | JSON database error. |
+| 200 | `{"ok":true,"data":{...}}` with the student. |
+| 404 | `NOT_FOUND` when the MSSV does not exist. |
+| 500 | `INTERNAL_SERVER_ERROR` when the database connection or operation fails. |
 
 ## `PUT /students/{mssv}`
 
-Accepts a JSON object with one or more of `full_name`, `email`, `class`, and `status`. Each supplied updatable value must be a non-empty string. Unrecognized keys are ignored when at least one supported field is supplied. `mssv` and `updated_at` cannot be changed through this endpoint.
+Accepts a JSON object with one or more of `full_name`, `email`, `class`, and `status`. Each supplied updatable value must be a non-empty string. Unrecognized keys are ignored when at least one supported field is supplied. The MSSV comes from the URL; it is not required in the body. `updated_at` is set by Academic and cannot be changed by the client.
 
 Example request:
 
@@ -51,11 +79,15 @@ The server updates `updated_at`, commits the transaction, and returns the update
 
 | Status | Response |
 |---:|---|
-| 200 | Updated student object. |
-| 400 | JSON error for invalid body/fields or duplicate email (`Email already exists`). |
-| 404 | `{"error":"Student not found"}`. |
-| 500 | JSON database error. |
+| 200 | `{"ok":true,"data":{...}}` with the updated student. |
+| 400 | `VALIDATION_ERROR` for an invalid body or fields, or when the email already exists. |
+| 404 | `NOT_FOUND` when the MSSV does not exist. |
+| 500 | `INTERNAL_SERVER_ERROR` when the database connection or operation fails. |
 
-## Integration note
+## Error codes
 
-These routes and response shapes reflect the current TV2 code. Compare them with the group's confirmed API agreement before integration; that agreement was not present in the Academic folder during implementation.
+| HTTP | `error.code` | When used |
+|---:|---|---|
+| 400 | `VALIDATION_ERROR` | Invalid timestamp or request body/fields; duplicate email. |
+| 404 | `NOT_FOUND` | Student MSSV was not found. |
+| 500 | `INTERNAL_SERVER_ERROR` | Database connection or operation failed. The response message is generic. |
