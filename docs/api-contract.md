@@ -1,7 +1,8 @@
 # Hợp đồng API
 
 Academic là nguồn dữ liệu gốc. Sync Service đồng bộ một chiều từ Academic sang
-LMS; hai ứng dụng kết nối tới hai database MySQL độc lập (`academic` và `lms`).
+LMS; hai ứng dụng kết nối tới hai database MySQL độc lập (`academic_db` và
+`lms`).
 
 ## Môi trường và dữ liệu
 
@@ -9,7 +10,7 @@ LMS; hai ứng dụng kết nối tới hai database MySQL độc lập (`academ
 |---|---|
 | Cổng Academic | `5001` |
 | Cổng LMS | `5002` |
-| Database nguồn | MySQL `academic` |
+| Database nguồn | MySQL `academic_db` |
 | Database đích | MySQL `lms` |
 | Header xác thực LMS | `X-API-Key` |
 | Biến môi trường cho API key | `LMS_API_KEY` |
@@ -23,15 +24,16 @@ JSON sinh viên thống nhất giữa hai hệ thống:
   "email": "a@uni.edu.vn",
   "class": "KTPM01",
   "status": "ACTIVE",
-  "updated_at": "2026-12-03T10:00:00"
+  "updated_at": "2026-12-03T10:00:00Z"
 }
 ```
 
 - `status` chỉ nhận `ACTIVE` hoặc `INACTIVE`.
-- `updated_at` dùng ISO 8601 dạng `YYYY-MM-DDTHH:MM:SS`, ví dụ
-  `2026-12-03T10:00:00`.
-- `mssv`, `full_name`, `email`, `class`, `status`, `updated_at` là các trường
-  của bản ghi sinh viên. MSSV trong URL phải trùng `mssv` trong JSON request.
+- Academic trả `updated_at` ở UTC theo ISO 8601 có hậu tố `Z`, ví dụ
+  `2026-12-03T10:00:00Z`. Trước khi gửi LMS, Sync chuẩn hóa timestamp về UTC
+  dạng `YYYY-MM-DDTHH:MM:SS` không có hậu tố `Z`, theo định dạng LMS nhận.
+- Bản ghi sinh viên gồm `mssv`, `full_name`, `email`, `class`, `status`,
+  `updated_at`. Với LMS `PUT`, MSSV trong URL phải trùng `mssv` trong JSON.
 - API key demo phải được cấu hình qua biến môi trường `LMS_API_KEY`, không
   hard-code trong mã nguồn. Giá trị demo chia sẻ trong tài liệu nhóm chỉ dùng
   khi chạy local.
@@ -75,9 +77,10 @@ Base URL: `http://localhost:5001`
 - `GET /students` trả `200` với `data` là danh sách.
 - `GET /students/{mssv}` trả `200` với `data` là sinh viên; không có MSSV thì
   trả `404 NOT_FOUND`.
-- `PUT /students/{mssv}` nhận JSON gồm `mssv`, `full_name`, `email`, `class`,
-  `status`; `updated_at` do Academic quản lý và không nhận từ client. Trả
-  `200` với `data` là bản ghi sau cập nhật.
+- `PUT /students/{mssv}` nhận một hoặc nhiều trường cần cập nhật trong
+  `full_name`, `email`, `class`, `status`; đây là cập nhật một phần. MSSV lấy
+  từ URL, không cần gửi trong body. `updated_at` do Academic quản lý và không
+  nhận từ client. Trả `200` với `data` là bản ghi sau cập nhật.
 
 ## LMS API
 
@@ -112,10 +115,12 @@ cùng một kết quả.
 
 | HTTP | `error.code` | Khi nào dùng |
 |---|---|---|
-| `400` | `VALIDATION_ERROR` | Thiếu/sai trường, email sai định dạng, `status` không hợp lệ, MSSV URL không khớp JSON, hoặc JSON sai |
+| `400` | `VALIDATION_ERROR` | Request JSON/trường không hợp lệ, email sai định dạng hoặc `status` không hợp lệ |
 | `401` | `UNAUTHORIZED` | Thiếu hoặc sai `X-API-Key` trên LMS `PUT`/admin |
 | `404` | `NOT_FOUND` | Không tìm thấy MSSV |
+| `500` | `INTERNAL_SERVER_ERROR` | Lỗi kết nối hoặc thao tác database; không tiết lộ chi tiết nội bộ |
 | `503` | `SERVICE_UNAVAILABLE` | LMS đang giả lập ngừng hoạt động |
 
-Với lỗi `400/401/404/503`, response dùng error envelope ở trên; `message`
-nêu nguyên nhân ngắn gọn, không bao gồm bí mật hoặc stack trace.
+Với lỗi `400/401/404/500/503`, response dùng error envelope ở trên; `message`
+nêu nguyên nhân ngắn gọn, không bao gồm bí mật hoặc stack trace. Cả Academic
+và LMS dùng mã `INTERNAL_SERVER_ERROR` cho lỗi HTTP `500`.

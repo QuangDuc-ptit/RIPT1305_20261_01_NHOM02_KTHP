@@ -29,9 +29,11 @@ py -m venv .venv
 python -m pip install -r requirements.txt
 ```
 
-Tạo hai database MySQL riêng tên `academic` và `lms`. Các giá trị cấu hình
-kết nối/API key được đặt trong `.env` ở máy mỗi thành viên; tham khảo
-[.env.example](.env.example). Không commit `.env` hoặc mật khẩu thật.
+Tạo hai database MySQL riêng tên `academic_db` và `lms`. Academic đọc cấu hình
+kết nối từ `academic/.env` (tạo từ [academic/.env.example](academic/.env.example));
+LMS và Sync đọc cấu hình từ file `.env` ở thư mục gốc (tạo từ
+[.env.example](.env.example)). Điền cùng thông tin máy chủ MySQL vào cả hai
+file cấu hình. Không commit file `.env` hoặc mật khẩu thật.
 
 ## Trạng thái
 
