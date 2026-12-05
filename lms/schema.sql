@@ -1,0 +1,14 @@
+CREATE DATABASE IF NOT EXISTS lms
+CHARACTER SET utf8mb4
+COLLATE utf8mb4_unicode_ci;
+
+USE lms;
+
+CREATE TABLE IF NOT EXISTS lms_users (
+    mssv VARCHAR(20) PRIMARY KEY,
+    full_name VARCHAR(100) NOT NULL,
+    email VARCHAR(255) NOT NULL,
+    class VARCHAR(50) NOT NULL,
+    status ENUM('ACTIVE', 'INACTIVE') NOT NULL,
+    updated_at DATETIME NOT NULL
+);
