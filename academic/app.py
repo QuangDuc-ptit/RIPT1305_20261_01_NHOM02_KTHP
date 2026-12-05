@@ -61,9 +61,16 @@ def student_to_dict(student):
     }
 
 
-def database_error_response(message="Database operation failed"):
-    app.logger.exception("Academic database operation failed")
-    return jsonify({"error": message}), 500
+def success_response(data, status=200):
+    return jsonify({"ok": True, "data": data}), status
+
+
+def error_response(code, message, status):
+    return jsonify({"ok": False, "error": {"code": code, "message": message}}), status
+
+
+def database_error_response():
+    return error_response("INTERNAL_SERVER_ERROR", "Internal server error", 500)
 
 
 @app.route("/students", methods=["GET"])
@@ -73,12 +80,12 @@ def get_students():
         try:
             timestamp = parse_timestamp(updated_after)
         except (ValueError, TypeError):
-            return jsonify({"error": "Invalid updated_after timestamp"}), 400
+            return error_response("VALIDATION_ERROR", "Invalid updated_after timestamp", 400)
 
     try:
         connection = get_db()
     except Exception:
-        return database_error_response("Database connection failed")
+        return database_error_response()
 
     try:
         with connection.cursor() as cursor:
@@ -90,7 +97,7 @@ def get_students():
             else:
                 cursor.execute("SELECT * FROM students ORDER BY mssv")
             students = cursor.fetchall()
-        return jsonify([student_to_dict(student) for student in students]), 200
+        return success_response([student_to_dict(student) for student in students])
     except Exception:
         connection.rollback()
         return database_error_response()
@@ -103,15 +110,15 @@ def get_student(mssv):
     try:
         connection = get_db()
     except Exception:
-        return database_error_response("Database connection failed")
+        return database_error_response()
 
     try:
         with connection.cursor() as cursor:
             cursor.execute("SELECT * FROM students WHERE mssv = %s", (mssv,))
             student = cursor.fetchone()
         if student is None:
-            return jsonify({"error": "Student not found"}), 404
-        return jsonify(student_to_dict(student)), 200
+            return error_response("NOT_FOUND", "Student not found", 404)
+        return success_response(student_to_dict(student))
     except Exception:
         connection.rollback()
         return database_error_response()
@@ -123,27 +130,27 @@ def get_student(mssv):
 def update_student(mssv):
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
-        return jsonify({"error": "Request body must be a JSON object"}), 400
+        return error_response("VALIDATION_ERROR", "Request body must be a JSON object", 400)
 
     allowed_fields = ("full_name", "email", "class", "status")
     updates = {field: data[field].strip() for field in allowed_fields if field in data and isinstance(data[field], str)}
     if len(updates) != sum(field in data for field in allowed_fields):
-        return jsonify({"error": "Updatable fields must be strings"}), 400
+        return error_response("VALIDATION_ERROR", "Updatable fields must be strings", 400)
     if not updates:
-        return jsonify({"error": "No valid fields to update"}), 400
+        return error_response("VALIDATION_ERROR", "No valid fields to update", 400)
     if any(not value for value in updates.values()):
-        return jsonify({"error": "Updatable fields must be non-empty strings"}), 400
+        return error_response("VALIDATION_ERROR", "Updatable fields must be non-empty strings", 400)
 
     try:
         connection = get_db()
     except Exception:
-        return database_error_response("Database connection failed")
+        return database_error_response()
 
     try:
         with connection.cursor() as cursor:
             cursor.execute("SELECT mssv FROM students WHERE mssv = %s", (mssv,))
             if cursor.fetchone() is None:
-                return jsonify({"error": "Student not found"}), 404
+                return error_response("NOT_FOUND", "Student not found", 404)
 
             updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
             set_clause = ", ".join(f"`{field}` = %s" for field in updates)
@@ -155,10 +162,10 @@ def update_student(mssv):
             cursor.execute("SELECT * FROM students WHERE mssv = %s", (mssv,))
             updated_student = cursor.fetchone()
         connection.commit()
-        return jsonify(student_to_dict(updated_student)), 200
+        return success_response(student_to_dict(updated_student))
     except pymysql.err.IntegrityError:
         connection.rollback()
-        return jsonify({"error": "Email already exists"}), 400
+        return error_response("VALIDATION_ERROR", "Email already exists", 400)
     except Exception:
         connection.rollback()
         return database_error_response()
