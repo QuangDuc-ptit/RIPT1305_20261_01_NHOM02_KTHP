@@ -2,9 +2,9 @@
 
 ## 5.1. Phương pháp và điều kiện kiểm thử
 
-Kiểm thử kết hợp Postman, MySQL Workbench, terminal và JSONL log. Postman dùng để quan sát request/response và HTTP status; Workbench dùng để đọc dữ liệu đã lưu; terminal ghi summary theo từng lượt Sync; JSONL cung cấp lịch sử kết quả theo MSSV, reason, số lần thử và khả năng retry.
+Kiểm thử kết hợp Postman, MySQL Workbench, terminal và JSONL log. Postman dùng để quan sát request/response và HTTP status; Workbench dùng để đọc dữ liệu đã lưu; terminal ghi summary theo từng lượt Sync; JSONL lưu trạng thái theo MSSV, reason, số lần thử và khả năng retry.
 
-Các bản ghi là dữ liệu giả lập. Ảnh ban đầu được đặt tên baseline cho từng database; nội dung của hai ảnh cho thấy 12 dòng và cùng email/timestamp. Log `sync.jsonl` có một lượt 12 `SUCCESS` tại thời điểm `2026-12-06T02:04:05Z` và lượt 12 `SKIPPED` kế tiếp lúc `02:04:14Z`. `lms/seed.sql` định nghĩa timestamp ban đầu ngày 2026-12-03, trong khi ảnh Workbench hiển thị ngày 2026-12-06. Do đó, báo cáo xem ảnh baseline là trạng thái trước kịch bản cập nhật email được trình bày bên dưới; không dùng chúng để khẳng định trạng thái trước lần đồng bộ đầu tiên.
+Các bản ghi là dữ liệu giả lập. Bộ minh chứng gồm 33 ảnh trong `docs/evidence/`, từ cấu trúc repository và baseline đến các kịch bản Data Silos, bản ghi mới, idempotency, lỗi 503 giả lập, retry và đối chiếu cuối. Lượt baseline sync đầu tiên có 12 `SUCCESS`; truy vấn sau đó cho thấy không còn email lệch.
 
 ## 5.2. Tổng hợp kết quả
 
@@ -12,185 +12,213 @@ Các bản ghi là dữ liệu giả lập. Ảnh ban đầu được đặt tê
 
 | Mã ca | Mô tả | Kết quả mong đợi | Kết quả thực tế quan sát được | Đánh giá | Minh chứng |
 |---|---|---|---|---|---|
-| TC1 | Trạng thái 12 sinh viên và Academic GET | Hai bảng có 12 dòng; API Academic trả 200 | Hai ảnh Workbench hiển thị SV001–SV012; hai ảnh Postman hiển thị 200 và phần đầu/cuối danh sách. Log cho thấy đã có lượt sync ban đầu trước ảnh baseline. | Đạt cho trạng thái trước kịch bản đổi email; không xác nhận là trước sync đầu | Hình 5.1–5.4 |
-| TC2 | Đổi email SV002 tại Academic và đồng bộ | LMS nhận email mới; bản ghi còn khớp không bị PUT thừa | Academic PUT 200; Sync `1 SUCCESS, 11 SKIPPED`; LMS GET 200 với email mới | Đạt | Hình 5.5–5.7 |
-| TC3 | Chạy full sync lặp lại | Bản ghi đã khớp được bỏ qua | Lượt lặp hiển thị `0 SUCCESS, 0 FAILED, 12 SKIPPED` | Đạt | Hình 5.8 |
-| TC4 | Thêm SV013 | Sync tạo SV013 tại LMS; tổng dữ liệu tăng lên 13 | SELECT Academic có SV013; Sync `1 SUCCESS, 12 SKIPPED`; LMS GET trả 200 | Đạt | Hình 5.9–5.11 |
-| TC5 | LMS không sẵn sàng, phục hồi và chạy bù | Lỗi được ghi lại; sau phục hồi, retry cập nhật dữ liệu còn thiếu | LMS trả 503; Sync `0 SUCCESS, 13 FAILED, 0 SKIPPED`; sau phục hồi, retry `1 SUCCESS, 0 FAILED, 12 SKIPPED`; GET SV002 trả email mới | Đạt | Hình 5.12–5.18 |
-| TC6 | Đối chiếu cuối | Email được chọn khớp, số lượng bằng nhau | Join xác nhận email SV002 và SV013 khớp; hai database có 13 dòng | Đạt | Hình 5.19–5.20 |
+| TC1 | Khởi động hệ thống và baseline 12 sinh viên | Hai API hoạt động; mỗi database có 12 hồ sơ; baseline sync thành công | Hai tiến trình API chạy; hai database riêng; full sync `12 SUCCESS`; truy vấn email lệch trả 0 | Đạt | Hình 5.1–5.10 |
+| TC2 | Data Silos với SV003 | Trước Sync LMS giữ email cũ; sau Sync email hai bên khớp | Truy vấn trước sync có 1 dòng lệch; GET LMS trả email cũ; Sync `1 SUCCESS, 11 SKIPPED`; sau sync số dòng lệch bằng 0 | Đạt | Hình 5.11–5.17 |
+| TC3 | Chạy full sync lặp | Hồ sơ đã khớp được bỏ qua | Lượt lặp `0 SUCCESS, 0 FAILED, 12 SKIPPED`; log ghi đủ 12 `SKIPPED` | Đạt | Hình 5.18–5.19 |
+| TC4 | Thêm SV013 | Sync nhận ra hồ sơ mới và tạo ở LMS | Academic có SV013; trước Sync LMS trả 404; full sync `1 SUCCESS, 12 SKIPPED`; đối chiếu cuối xác nhận email SV013 khớp | Đạt | Hình 5.20–5.22, 5.32 |
+| TC5 | LMS không sẵn sàng theo chế độ giả lập, phục hồi và retry | Lỗi được ghi retryable; sau phục hồi retry cập nhật dữ liệu còn thiếu | LMS trả 503; full sync `0 SUCCESS, 13 FAILED, 0 SKIPPED`; log ghi `attempts=3`, `retryable=True`; sau phục hồi retry `1 SUCCESS, 12 SKIPPED`; GET SV002 trả email mới | Đạt | Hình 5.23–5.31 |
+| TC6 | Đối chiếu cuối | Email được chọn khớp; số lượng bản ghi hai bên bằng nhau | Join xác nhận email SV002 và SV013 khớp; mỗi database có 13 dòng | Đạt | Hình 5.32–5.33 |
 
-## 5.3. TC1 – Trạng thái trước kịch bản cập nhật email
+## 5.3. TC1 – Khởi động hệ thống và baseline
 
-**Mục tiêu:** Xác nhận dữ liệu giả lập có nhiều hơn 10 sinh viên và Academic có thể trả danh sách qua API.
+**Mục tiêu:** Xác nhận cấu trúc triển khai, hai API hoạt động, hai database tách biệt và bộ dữ liệu ban đầu có 12 sinh viên.
 
-**Các bước:** Đọc hai bảng trong MySQL Workbench và gửi `GET http://127.0.0.1:5001/students` bằng Postman.
+**Các bước:** Khởi động Academic và LMS; kiểm tra database bằng Workbench; gửi GET tới hai API; chạy full sync đầu tiên và đối chiếu email.
 
-**Kết quả mong đợi:** Mỗi bảng có 12 sinh viên; GET Academic trả `200 OK` và danh sách có các trường hồ sơ.
+**Kết quả thực tế:** Hai tiến trình chạy trên các cổng 5001 và 5002. Workbench thể hiện hai database riêng, mỗi database có SV001–SV012. Hai API trả dữ liệu thành công; lượt baseline sync có 12 `SUCCESS`. Truy vấn email lệch sau sync trả 0.
 
-**Kết quả thực tế:** Ảnh Workbench hiển thị các MSSV SV001–SV012 trong Academic và LMS. Hai ảnh Postman thể hiện cùng request GET với `200 OK`; một ảnh ở phần đầu body có SV001/SV002, ảnh còn lại ở cuối body có SV010–SV012 và `ok: true`.
+![Cấu trúc repository](<../evidence/01-repo-structure.png>){ width=62% }
 
-![Bảng Academic trước kịch bản cập nhật](<../../Ảnh báo cáo tích hợp/01-baseline-academic.png>){ width=62% }
+**Hình 5.1:** Cấu trúc repository của mô hình tích hợp.
 
-**Hình 5.1:** Truy vấn Workbench hiển thị 12 hồ sơ trong Academic. Ảnh cho thấy các MSSV SV001–SV012 và cột email, `updated_at`; hàng `NULL` cuối bảng là hàng nhập trống của Workbench, không phải sinh viên.
+![Academic API đang chạy](<../evidence/02-academic-server-running.png>){ width=62% }
 
-![Bảng LMS trước kịch bản cập nhật](<../../Ảnh báo cáo tích hợp/02-baseline-lms.png>){ width=62% }
+**Hình 5.2:** Terminal hiển thị tiến trình Academic API.
 
-**Hình 5.2:** Truy vấn Workbench hiển thị 12 hồ sơ trong LMS. Ảnh cho thấy SV001–SV012 và email; tại thời điểm trạng thái này, email SV002 là `binh.tran@uni.edu.vn`.
+![LMS API đang chạy](<../evidence/03-lms-server-running.png>){ width=62% }
 
-![Academic GET – phần đầu response](<../../Ảnh báo cáo tích hợp/03-academic-get-top.png>){ width=62% }
+**Hình 5.3:** Terminal hiển thị tiến trình LMS API.
 
-**Hình 5.3:** Postman gọi `GET /students` tại cổng 5001 và nhận `200 OK`. Phần body nhìn thấy các bản ghi đầu danh sách, bao gồm SV001 và SV002.
+![Hai database tách biệt](<../evidence/04-databases-separate.png>){ width=62% }
 
-![Academic GET – phần cuối response](<../../Ảnh báo cáo tích hợp/03-academic-get.png>){ width=62% }
+**Hình 5.4:** MySQL Workbench cho thấy Academic và LMS sử dụng hai database riêng.
 
-**Hình 5.4:** Phần cuối cùng của response hiển thị SV010, SV011, SV012 và `ok: true`. Kết hợp với kết quả Workbench, ảnh chứng minh API phục vụ danh sách của bộ dữ liệu 12 sinh viên; ảnh API được cuộn nên không hiển thị toàn bộ 12 dòng trên một màn hình.
+![Baseline Academic](<../evidence/05-baseline-academic-db.png>){ width=62% }
 
-**Nhận xét:** Bộ dữ liệu ban đầu có 12 hồ sơ, vượt mức tối thiểu 10. Các ảnh baseline dùng làm mốc trước các thay đổi được trình bày ở TC2; log cho thấy chúng không phải bằng chứng trước lượt sync đầu tiên của ngày demo.
+**Hình 5.5:** Academic có 12 hồ sơ SV001–SV012.
 
-## 5.4. TC2 – Thay đổi email và đồng bộ sang LMS
+![Baseline LMS](<../evidence/06-baseline-lms-db.png>){ width=62% }
 
-**Mục tiêu:** Chứng minh cập nhật tại nguồn được chuyển qua Sync Service tới LMS.
+**Hình 5.6:** LMS có 12 hồ sơ SV001–SV012 trước kịch bản cập nhật.
 
-**Các bước:** Gửi PUT cập nhật email SV002 tại Academic; chạy `python sync\sync_service.py --full`; đọc lại SV002 tại LMS.
+![Academic GET API](<../evidence/07-baseline-academic-api.png>){ width=62% }
 
-**Kết quả mong đợi:** Academic xác nhận cập nhật; Sync cập nhật một bản ghi và bỏ qua các bản ghi đã khớp; LMS trả email mới.
+**Hình 5.7:** Postman gọi API Academic và nhận phản hồi thành công.
 
-**Kết quả thực tế:** Postman trả `200 OK` cho Academic PUT. Terminal cho kết quả `SUCCESS: 1, FAILED: 0, SKIPPED: 11`. GET LMS SV002 trả `200 OK` và email `binh.tran.demo@uni.edu.vn`, thay cho email cũ thể hiện trong ảnh baseline LMS.
+![LMS GET API](<../evidence/08-baseline-lms-api.png>){ width=62% }
 
-![Cập nhật email SV002 tại Academic](<../../Ảnh báo cáo tích hợp/04-academic-update.png>){ width=62% }
+**Hình 5.8:** Postman gọi API LMS và nhận phản hồi thành công.
 
-**Hình 5.5:** Request PUT chỉ truyền trường email của SV002 và nhận `200 OK`. Response hiển thị email `binh.tran.demo@uni.edu.vn` cùng envelope thành công.
+![Lượt baseline sync đầu tiên](<../evidence/09-baseline-sync-first-run.png>){ width=62% }
 
-![Kết quả full sync sau cập nhật email](<../../Ảnh báo cáo tích hợp/05-sync-email-update.png>){ width=62% }
+**Hình 5.9:** Full sync đầu tiên hoàn tất với 12 `SUCCESS`, không có `FAILED` hoặc `SKIPPED`.
 
-**Hình 5.6:** Terminal hiển thị một bản ghi thành công và 11 bản ghi bị bỏ qua. Kết quả phù hợp với một hồ sơ thay đổi và các hồ sơ còn lại đã khớp.
+![Không có email lệch ở baseline](<../evidence/10-baseline-mismatch-zero.png>){ width=62% }
 
-![Xác minh email SV002 ở LMS](<../../Ảnh báo cáo tích hợp/06-lms-verify-SV002.png>){ width=62% }
+**Hình 5.10:** Truy vấn baseline cho thấy không có email lệch và hai database có 12 hồ sơ.
 
-**Hình 5.7:** GET LMS SV002 trả `200 OK` và email mới. Đây là bằng chứng dữ liệu đã được lưu ở hệ thống đích sau lượt đồng bộ.
+## 5.4. TC2 – Data Silos: email SV003 lệch trước và khớp sau Sync
 
-**Nhận xét:** Kịch bản thể hiện rõ vai trò nguồn–đích: sửa tại Academic, Sync quyết định gửi bản ghi cần cập nhật, sau đó đọc lại LMS để xác minh. Ảnh LMS baseline cho thấy giá trị cũ trước kịch bản; ảnh GET sau sync xác nhận giá trị mới.
+**Mục tiêu:** Thể hiện trực tiếp tình trạng LMS giữ dữ liệu cũ sau khi email tại Academic đã thay đổi, rồi xác nhận Sync khắc phục bất nhất.
+
+**Các bước:** Cập nhật email SV003 ở Academic; truy vấn email giữa hai database trước Sync; GET SV003 từ LMS; chạy full sync; đọc log, chạy lại truy vấn và GET LMS lần nữa.
+
+**Kết quả thực tế:** Trước Sync, Workbench tìm thấy một dòng lệch: Academic có `cuong.le.new@uni.edu.vn`, còn LMS giữ `cuong.le@uni.edu.vn`. GET LMS cũng trả email cũ. Sync hoàn tất với `1 SUCCESS, 11 SKIPPED`; log ghi SV003 `SUCCESS`. Truy vấn sau Sync trả 0 dòng lệch và GET LMS trả email mới.
+
+![Cập nhật email SV003 tại Academic](<../evidence/11-silo-academic-update.png>){ width=62% }
+
+**Hình 5.11:** Academic xác nhận cập nhật email SV003 thành `cuong.le.new@uni.edu.vn`.
+
+![SV003 lệch dữ liệu trước Sync](<../evidence/12-silo-mismatch-before.png>){ width=62% }
+
+**Hình 5.12:** Truy vấn Workbench cho thấy một dòng lệch giữa email Academic và LMS trước Sync.
+
+![LMS vẫn giữ email SV003 cũ](<../evidence/13-silo-lms-still-old.png>){ width=62% }
+
+**Hình 5.13:** GET LMS SV003 trả email cũ trong khi Academic đã có giá trị mới.
+
+![Sync cập nhật email SV003](<../evidence/14-sync-email-update.png>){ width=62% }
+
+**Hình 5.14:** Lượt full sync ghi nhận một `SUCCESS` và 11 `SKIPPED`.
+
+![Log đồng bộ email SV003](<../evidence/15-sync-log-success.png>){ width=62% }
+
+**Hình 5.15:** JSONL log cho thấy SV003 được đồng bộ thành công, kèm trạng thái và lý do.
+
+![Không còn email lệch sau Sync](<../evidence/16-sync-mismatch-after.png>){ width=62% }
+
+**Hình 5.16:** Truy vấn sau Sync trả 0 dòng lệch.
+
+![Xác minh email SV003 mới tại LMS](<../evidence/17-sync-lms-new-email.png>){ width=62% }
+
+**Hình 5.17:** GET LMS SV003 trả `200 OK` và email mới.
+
+**Nhận xét:** Đây là chuỗi minh chứng trực tiếp cho vấn đề Data Silos: cập nhật ở hệ thống nguồn chưa tự thay đổi bản sao trong LMS; Sync Service chuyển thay đổi sang hệ thống đích.
 
 ## 5.5. TC3 – Đồng bộ lặp và tính idempotent
 
 **Mục tiêu:** Kiểm tra lượt chạy lặp khi dữ liệu đã đồng nhất không tiếp tục cập nhật dư.
 
-**Các bước:** Chạy lại `python sync\sync_service.py --full` sau khi SV002 đã được đồng bộ.
+**Các bước:** Chạy lại `python sync\sync_service.py --full` sau khi SV003 đã được đồng bộ.
 
-**Kết quả mong đợi:** Sync không tạo thêm bản ghi hoặc PUT không cần thiết; các bản ghi giống nhau được tính là `SKIPPED`.
+**Kết quả thực tế:** Lượt lặp hiển thị `0 SUCCESS, 0 FAILED, 12 SKIPPED`. Log có 12 sự kiện `SKIPPED` với lý do LMS đã chứa dữ liệu sinh viên giống nhau.
 
-**Kết quả thực tế:** Ảnh terminal có cả kết quả lượt cập nhật trước (`1 SUCCESS, 11 SKIPPED`) và lượt chạy lặp sau đó (`0 SUCCESS, 0 FAILED, 12 SKIPPED`).
+![Kết quả chạy lặp full sync](<../evidence/18-idempotency-second-run.png>){ width=62% }
 
-![Kết quả chạy lặp full sync](<../../Ảnh báo cáo tích hợp/07-sync-idempotency.png>){ width=62% }
+**Hình 5.18:** Kết quả lượt full sync lặp cho thấy toàn bộ 12 hồ sơ được bỏ qua.
 
-**Hình 5.8:** Lượt thứ hai cho thấy 12 bản ghi được bỏ qua, không có thành công mới hay thất bại. Đây là bằng chứng vận hành của logic đối chiếu; LMS cũng dùng MSSV làm khóa chính và upsert khi cần ghi.
+![Log idempotency](<../evidence/19-idempotency-log.png>){ width=62% }
 
-**Nhận xét:** Sync đọc bản ghi đích trước khi ghi. Khi sáu trường sau chuẩn hóa bằng nhau, chương trình không gửi PUT và lưu `SKIPPED`; cách làm giảm cập nhật dư trong các lượt chạy lặp.
+**Hình 5.19:** Log ghi timestamp, MSSV, trạng thái `SKIPPED`, số lần thử và lý do.
+
+**Nhận xét:** Khi dữ liệu LMS đã khớp với Academic, Sync không gửi PUT thừa mà ghi nhận `SKIPPED`.
 
 ## 5.6. TC4 – Thêm sinh viên mới SV013
 
-**Mục tiêu:** Kiểm tra Sync đưa bản ghi mới từ Academic sang LMS.
+**Mục tiêu:** Kiểm tra Sync nhận diện hồ sơ mới ở Academic và tạo bản ghi tương ứng tại LMS.
 
-**Các bước:** Thêm SV013 tại Academic, truy vấn xác nhận, chạy full sync và gửi GET tới LMS.
+**Các bước:** Thêm SV013 tại Academic; xác nhận bản ghi; GET LMS trước Sync; chạy full sync.
 
-**Kết quả mong đợi:** Academic có một SV013; Sync tạo bản ghi ở LMS; GET LMS trả 200 với thông tin SV013.
+**Kết quả thực tế:** Academic có SV013 với email `sv013.demo@uni.edu.vn`. Trước Sync, GET LMS trả `404 NOT_FOUND`. Sau đó full sync ghi nhận `1 SUCCESS, 12 SKIPPED`. Ảnh đối chiếu cuối xác nhận email SV013 khớp ở hai database; không có ảnh GET 200 riêng sau Sync.
 
-**Kết quả thực tế:** SELECT trong Workbench trả một dòng SV013 với email `sv013.demo@uni.edu.vn`. Ảnh terminal có lượt `SUCCESS: 1, FAILED: 0, SKIPPED: 12`; GET LMS SV013 trả `200 OK` và cùng email.
+![Thêm SV013 tại Academic](<../evidence/20-academic-SV013.png>){ width=62% }
 
-![Xác nhận SV013 tại Academic](<../../Ảnh báo cáo tích hợp/08-academic-SV013.png>){ width=62% }
+**Hình 5.20:** Workbench xác nhận một dòng SV013 trong Academic.
 
-**Hình 5.9:** Kết quả SELECT cho thấy một dòng SV013 trong Academic. Hàng `NULL` bên dưới là hàng trống để nhập của Workbench, không phải một bản ghi khác.
+![LMS chưa có SV013 trước Sync](<../evidence/21-lms-SV013-absent.png>){ width=62% }
 
-![Full sync tạo SV013 tại LMS](<../../Ảnh báo cáo tích hợp/09-sync-SV013.png>){ width=62% }
+**Hình 5.21:** GET LMS SV013 trả `404 Not Found` trước khi chạy đồng bộ.
 
-**Hình 5.10:** Lượt full sync mới nhất hiển thị một `SUCCESS` và 12 `SKIPPED`. Ảnh cũng còn hiển thị output lượt trước với 12 `SKIPPED`; kết quả cần dùng cho việc thêm SV013 là lượt `SUCCESS: 1`.
+![Sync tạo SV013 tại LMS](<../evidence/22-sync-SV013.png>){ width=62% }
 
-![GET SV013 tại LMS](<../../Ảnh báo cáo tích hợp/10-lms-SV013.png>){ width=62% }
+**Hình 5.22:** Lượt full sync tạo một hồ sơ mới và bỏ qua 12 hồ sơ đã khớp.
 
-**Hình 5.11:** GET LMS SV013 trả `200 OK`, MSSV SV013 và email giả lập. Điều này xác nhận bản ghi mới đã có thể đọc qua API đích.
+## 5.7. TC5 – LMS không sẵn sàng theo chế độ giả lập và chạy bù
 
-**Nhận xét:** MSSV được dùng làm định danh để xác định bản ghi chưa có tại LMS. Sau khi upsert, lần đọc lại trả thông tin SV013 từ ứng dụng đích.
+**Mục tiêu:** Kiểm tra xử lý lỗi HTTP 503 và khả năng chạy bù sau khi LMS phục hồi.
 
-## 5.7. TC5 – LMS không sẵn sàng và chạy bù
+**Các bước:** Đổi email SV002 tại Academic; bật `down: true` bằng endpoint điều khiển LMS; GET người dùng LMS; chạy full sync; xem log; đặt `down: false`; chạy `--retry-failed`; xác minh SV002 tại LMS.
 
-**Mục tiêu:** Kiểm tra hành vi khi hệ thống đích tạm từ chối xử lý và khả năng phục hồi sau đó.
+**Kết quả thực tế:** Academic xác nhận email `binh.tran.retry@uni.edu.vn`. Endpoint điều khiển bật chế độ down thành công; GET LMS SV002 trả `503 SERVICE_UNAVAILABLE`. Full sync cho kết quả `0 SUCCESS, 13 FAILED, 0 SKIPPED`. Log cho thấy 13 lỗi HTTP 503, mỗi sự kiện có `attempts: 3` và `retryable: True`. Sau khi khôi phục LMS, `--retry-failed` cho `1 SUCCESS, 0 FAILED, 12 SKIPPED`; GET LMS SV002 trả email mới.
 
-**Các bước:** Đổi email SV002 tại Academic lần nữa; bật `down: true`; gọi GET LMS; chạy full sync; bật `down: false`; chạy `--retry-failed`; xác minh SV002 tại LMS.
+![Đổi email SV002 trước khi LMS down](<../evidence/23-academic-SV002-retry-change.png>){ width=62% }
 
-**Kết quả mong đợi:** Endpoint người dùng LMS trả 503 khi giả lập outage; Sync ghi nhận lỗi retryable; sau phục hồi, chạy bù cập nhật SV002 và bỏ qua bản ghi đã khớp.
+**Hình 5.23:** Academic xác nhận email SV002 cần được chuyển sang LMS sau khi phục hồi.
 
-**Kết quả thực tế:** PUT Academic SV002 trả `200 OK` với email `binh.tran.retry@uni.edu.vn`. Request điều khiển LMS trả `200 OK` khi đặt `down: true`; GET `/users/SV002` trả `503 Service Unavailable` và `SERVICE_UNAVAILABLE`. Lệnh full sync kết thúc với `0 SUCCESS, 13 FAILED, 0 SKIPPED`. Sau khi đặt `down: false` và trả `200 OK`, `--retry-failed` cho `1 SUCCESS, 0 FAILED, 12 SKIPPED`; GET cuối tại LMS trả `200 OK` với email retry mới.
+![Bật chế độ giả lập LMS down](<../evidence/24-lms-down-enabled.png>){ width=62% }
 
-![Cập nhật email mới trước outage](<../../Ảnh báo cáo tích hợp/11-academic-retry-change.png>){ width=62% }
+**Hình 5.24:** Endpoint điều khiển trả `200 OK` và `down: true`; ảnh không hiển thị giá trị API key.
 
-**Hình 5.12:** Academic xác nhận email SV002 mới bằng `200 OK`. Ảnh này ghi nhận trạng thái nguồn cần được chuyển sang LMS sau khi hệ thống đích phục hồi.
+![LMS trả HTTP 503](<../evidence/25-lms-503.png>){ width=62% }
 
-![Bật chế độ LMS down](<../../Ảnh báo cáo tích hợp/12-lms-simulate-down.png>){ width=62% }
+**Hình 5.25:** GET LMS SV002 trả `503 Service Unavailable` với mã `SERVICE_UNAVAILABLE`.
 
-**Hình 5.13:** POST tới endpoint điều khiển trả `200 OK` và `down: true`. Giá trị xác thực không hiển thị trong ảnh báo cáo.
+![Kết quả full sync khi LMS down](<../evidence/26-sync-failed-lms-down.png>){ width=62% }
 
-![LMS trả 503 khi down](<../../Ảnh báo cáo tích hợp/13-lms-503.png>){ width=62% }
+**Hình 5.26:** Full sync kết thúc với 13 bản ghi `FAILED`.
 
-**Hình 5.14:** GET người dùng SV002 trả HTTP 503 cùng mã `SERVICE_UNAVAILABLE`. Điều này chứng minh trạng thái giả lập ảnh hưởng tới endpoint người dùng LMS.
+![Log lỗi retryable](<../evidence/27-sync-failed-log.png>){ width=62% }
 
-![Kết quả full sync khi LMS down](<../../Ảnh báo cáo tích hợp/14-sync-failed-lms-down.png>){ width=62% }
+**Hình 5.27:** JSONL log ghi HTTP 503, ba lần thử và `retryable: True` cho từng hồ sơ.
 
-**Hình 5.15:** Terminal ghi `SUCCESS: 0, FAILED: 13, SKIPPED: 0`. Mười ba bản ghi tương ứng 12 sinh viên ban đầu và SV013; log chi tiết lý do HTTP 503 và cờ retryable.
+![Khôi phục LMS](<../evidence/28-lms-restored.png>){ width=62% }
 
-![Khôi phục LMS](<../../Ảnh báo cáo tích hợp/15-lms-restored.png>){ width=62% }
+**Hình 5.28:** Endpoint điều khiển xác nhận `down: false`.
 
-**Hình 5.16:** POST điều khiển trả `200 OK` và `down: false`, xác nhận ứng dụng đã rời trạng thái giả lập outage.
+![Kết quả chạy retry](<../evidence/29-sync-retry-recovered.png>){ width=62% }
 
-![Kết quả chạy bù](<../../Ảnh báo cáo tích hợp/16-sync-retry-recovered.png>){ width=62% }
+**Hình 5.29:** `--retry-failed` cập nhật một hồ sơ và bỏ qua 12 hồ sơ đã khớp.
 
-**Hình 5.17:** Lệnh `--retry-failed` hoàn tất với một bản ghi `SUCCESS` và 12 bản ghi `SKIPPED`. Kết quả cho thấy dữ liệu SV002 khác được cập nhật, còn bản ghi đã khớp không cần ghi lại.
+![Log sau retry](<../evidence/30-sync-retry-log.png>){ width=62% }
 
-![Xác minh SV002 sau chạy bù](<../../Ảnh báo cáo tích hợp/17-lms-retry-verify-SV002.png>){ width=62% }
+**Hình 5.30:** Log sau phục hồi ghi SV002 `SUCCESS` và các hồ sơ còn lại `SKIPPED`.
 
-**Hình 5.18:** GET LMS SV002 trả `200 OK` và email `binh.tran.retry@uni.edu.vn`. Kết quả đọc lại xác nhận trạng thái cuối ở LMS trùng cập nhật nguồn.
+![Xác minh SV002 sau retry](<../evidence/31-lms-retry-verify-SV002.png>){ width=62% }
 
-**Nhận xét:** Log chứa lỗi 503 với `attempts: 3` và `retryable: true`, phù hợp cấu hình hai lần retry ngoài lần gửi đầu. Sau khi LMS phục hồi, sự kiện mới hơn cho SV002 chuyển trạng thái sang `SUCCESS`; 12 hồ sơ còn lại được ghi `SKIPPED`. Kiểm thử này minh họa chạy bù theo log, không phải một hàng đợi bền vững.
+**Hình 5.31:** GET LMS SV002 trả `200 OK` và email `binh.tran.retry@uni.edu.vn`.
+
+**Giới hạn:** Đây là outage được mô phỏng trong ứng dụng LMS; tiến trình server không bị tắt. Kịch bản này không phải minh chứng cho sự cố hạ tầng hoặc mất kết nối thật.
 
 ## 5.8. TC6 – Đối chiếu cuối cùng
 
-**Mục tiêu:** So sánh một số email sau cùng và số lượng bản ghi của hai database.
+**Mục tiêu:** Đối chiếu email của các MSSV tiêu biểu và xác nhận quy mô dữ liệu sau toàn bộ kịch bản.
 
-**Các bước:** Dùng SQL JOIN giữa `academic_db.students` và `lms.lms_users` cho SV002, SV013; chạy truy vấn đếm riêng từng database.
+**Các bước:** JOIN hai database theo MSSV cho SV002 và SV013; đếm riêng số bản ghi trong Academic và LMS.
 
-**Kết quả mong đợi:** Các email được đối chiếu bằng nhau và số hàng bằng nhau.
+**Kết quả thực tế:** Email SV002 và SV013 khớp giữa hai database. Truy vấn đếm cho thấy Academic có 13 hồ sơ và LMS có 13 hồ sơ.
 
-**Kết quả thực tế:** JOIN trả hai dòng SV002/SV013 với giá trị Academic và LMS trùng nhau. Truy vấn count trả Academic 13 và LMS 13.
+![Đối chiếu email SV002 và SV013](<../evidence/32-final-email-match.png>){ width=62% }
 
-![Đối chiếu email cuối ở hai database](<../../Ảnh báo cáo tích hợp/18-final-db-match.png>){ width=62% }
+**Hình 5.32:** JOIN trả hai dòng SV002/SV013 với kết quả `MATCH`. Ảnh chỉ chứng minh các MSSV được truy vấn, không phải từng trường của mọi hồ sơ.
 
-**Hình 5.19:** Hai dòng kết quả cho thấy email của SV002 và SV013 giống nhau ở hai phía. Ảnh là đối chiếu các MSSV đã nêu, không phải truy vấn liệt kê mọi trường của cả 13 hồ sơ.
+![Đếm số bản ghi cuối](<../evidence/33-final-counts.png>){ width=62% }
 
-![Đếm số bản ghi cuối](<../../Ảnh báo cáo tích hợp/19-final-record-counts.png>){ width=62% }
+**Hình 5.33:** Workbench hiển thị 13 bản ghi trong Academic và 13 trong LMS. Số đếm bằng nhau không tự chứng minh mọi trường của mọi MSSV bằng nhau.
 
-**Hình 5.20:** Workbench hiển thị 13 bản ghi trong Academic và 13 trong LMS. Số lượng bằng nhau phù hợp với kết quả đồng bộ; riêng số đếm không tự chứng minh mọi trường của mọi MSSV bằng nhau.
+## 5.9. Log và kiểm thử tự động
 
-**Nhận xét:** Đối chiếu email theo MSSV và tổng số hàng cung cấp hai dạng kiểm tra bổ sung: so sánh giá trị cụ thể và so sánh quy mô dữ liệu. Báo cáo không suy rộng từ hai bản ghi được JOIN trong ảnh thành khẳng định đã đối chiếu từng trường của cả 13 bản ghi.
+Các ảnh log 15, 19, 27 và 30 lần lượt minh họa đồng bộ SV003, lượt chạy lặp, lỗi 503 có thể retry và kết quả sau retry. Log chứa payload dữ liệu giả lập; cần rà soát chính sách nộp log trước khi chia sẻ file JSONL nguyên bản.
 
-## 5.9. Trích log và kiểm thử tự động
+Các kiểm thử tự động được chạy bằng lệnh:
 
-Các dòng sau là trích lược từ `sync/logs/sync.jsonl`; chỉ giữ trường cần thiết để minh họa, bỏ payload sinh viên còn lại:
-
-```text
-2026-12-06T02:04:05Z | 12 hồ sơ | SUCCESS
-2026-12-06T02:04:14Z | 12 hồ sơ | SKIPPED: LMS already contains the same student data
-2026-12-06T03:38:29Z | SV002 | SUCCESS: Student synchronized
-2026-12-06T06:55:49Z | SV002 | FAILED: LMS GET /users/SV002 returned HTTP 503: LMS unavailable
-                            attempts=3, retryable=true
-2026-12-06T06:59:56Z | SV002 | SUCCESS: Student synchronized
-2026-12-06T06:59:56Z | SV001, SV003–SV013 | SKIPPED
+```powershell
+python -m unittest discover -s sync -p "test_*.py" -v
 ```
 
-Thời gian trong log là UTC. Các lượt 12 `SUCCESS` ban đầu và 12 `SKIPPED` kế tiếp giải thích vì sao baseline Workbench hiển thị dữ liệu đã có cùng timestamp; chúng cũng là lý do báo cáo không gọi ảnh baseline là trước lần sync đầu.
-
-Nhóm kiểm thử tự động bằng lệnh `python -m unittest discover -s sync -p "test_*.py" -v`. Lần chạy trong môi trường hiện tại kết thúc với **5 tests, 5 passed, 0 failed**. Các test bao phủ timestamp và idempotency, retry lỗi LMS, dữ liệu email không hợp lệ, chạy bù payload đã lưu, và response array tương thích. Chưa có ảnh minh chứng riêng cho dữ liệu không hợp lệ; trường hợp này được xác nhận bằng test tự động, còn ảnh demo lỗi tập trung vào LMS trả 503.
+Kết quả được ghi nhận trong bộ kiểm thử là 5 tests, 5 passed, 0 failed. Bộ test có trường hợp email không hợp lệ; tuy nhiên, email không hợp lệ của SV006 **chưa được thử trực tiếp trên dữ liệu live bằng Workbench trong demo này**. Tương tự, chưa có minh chứng cho việc tắt hẳn tiến trình LMS; outage được kiểm tra bằng chế độ 503 giả lập.
 
 > **Điểm cần nắm khi vấn đáp**
-> - Demo chứng minh trao đổi HTTP giữa hai tiến trình API và một tiến trình Sync riêng.
-> - 503 tạo 13 lỗi retryable; sau phục hồi, retry cho một thành công và 12 bản ghi bỏ qua.
-> - Ảnh baseline là trước kịch bản thay đổi email, còn log cho biết đã có lượt sync ban đầu trước đó.
-> - Kết quả đếm 13/13 và JOIN hai email là kiểm chứng cuối có phạm vi đúng như truy vấn, không nên diễn giải rộng hơn.
+> - Academic là nguồn dữ liệu có thẩm quyền; LMS giữ bản sao phục vụ nghiệp vụ.
+> - Ảnh 12–17 minh họa rõ email SV003 lệch trước Sync và khớp sau Sync.
+> - Lượt LMS down giả lập tạo 13 lỗi retryable; sau phục hồi, retry cho một thành công và 12 hồ sơ bỏ qua.
+> - JOIN cuối chỉ kiểm chứng email SV002/SV013; truy vấn đếm chỉ kiểm chứng số lượng 13/13.

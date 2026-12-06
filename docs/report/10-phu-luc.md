@@ -22,12 +22,12 @@ Trong quá trình thực hiện, nhóm sử dụng Python, Flask, MySQL, MySQL W
 2. Tệp báo cáo DOCX và PDF sau khi xuất, nếu công cụ trên máy hỗ trợ.
 3. Mã nguồn Academic, LMS và Sync Service trong các thư mục tương ứng.
 4. Schema, dữ liệu seed và các file `.env.example`.
-5. 19 ảnh minh chứng trong `Ảnh báo cáo tích hợp/`.
+5. 33 ảnh minh chứng trong `docs/evidence/`.
 6. Log JSONL của lượt demo; cần xác nhận chính sách nộp log vì log chứa payload dữ liệu giả lập.
 
 ## Phụ lục D. Phạm vi diễn giải minh chứng
 
-- Ảnh 01–02 được dùng làm mốc dữ liệu trước kịch bản đổi email; log có một lượt sync 12 thành công trước đó nên không mô tả hai ảnh này là trạng thái trước lần sync đầu.
-- Kịch bản thay đổi email có minh chứng theo request Postman cho SV002. Script `academic/make_inconsistency.py` có khả năng thay đổi bốn email nhưng không có bằng chứng trong log/ảnh cho thấy đã chạy trong phiên demo.
-- Ảnh 18 đối chiếu email của SV002 và SV013; ảnh 19 đếm 13 dòng mỗi database. Không diễn giải hai truy vấn này thành so sánh từng trường của tất cả hồ sơ.
-- Unit tests có trường hợp email không hợp lệ; không có ảnh Postman riêng cho trường hợp này. Kịch bản lỗi live được chứng minh bằng LMS trả 503.
+- Ảnh 05–08 ghi nhận baseline database và API; ảnh 09 ghi nhận lượt baseline sync đầu tiên với 12 `SUCCESS`, ảnh 10 xác nhận không còn email lệch.
+- Ảnh 11–17 ghi đủ chuỗi Data Silos cho SV003: thay đổi tại Academic, email lệch trước sync, LMS còn giá trị cũ, sync, log, đối chiếu sau sync và GET giá trị mới.
+- Ảnh 32 đối chiếu email SV002 và SV013; ảnh 33 đếm 13 dòng mỗi database. Không diễn giải hai truy vấn này thành so sánh từng trường của tất cả hồ sơ.
+- Email không hợp lệ chỉ được kiểm thử tự động; chưa có lần chạy live bằng SQL cho SV006. Kịch bản 503 trong ảnh là giả lập bằng endpoint điều khiển; chưa tắt tiến trình LMS thật.

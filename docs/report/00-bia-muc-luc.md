@@ -39,26 +39,39 @@
 
 | Số hình | Tên hình |
 |---|---|
-| 5.1 | Bảng Academic trước kịch bản cập nhật |
-| 5.2 | Bảng LMS trước kịch bản cập nhật |
-| 5.3 | Academic GET – phần đầu response |
-| 5.4 | Academic GET – phần cuối response |
-| 5.5 | Cập nhật email SV002 tại Academic |
-| 5.6 | Kết quả full sync sau cập nhật email |
-| 5.7 | Xác minh email SV002 ở LMS |
-| 5.8 | Kết quả chạy lặp full sync |
-| 5.9 | Xác nhận SV013 tại Academic |
-| 5.10 | Full sync tạo SV013 tại LMS |
-| 5.11 | GET SV013 tại LMS |
-| 5.12 | Cập nhật email mới trước outage |
-| 5.13 | Bật chế độ LMS down |
-| 5.14 | LMS trả 503 khi down |
-| 5.15 | Kết quả full sync khi LMS down |
-| 5.16 | Khôi phục LMS |
-| 5.17 | Kết quả chạy bù |
-| 5.18 | Xác minh SV002 sau chạy bù |
-| 5.19 | Đối chiếu email cuối ở hai database |
-| 5.20 | Đếm số bản ghi cuối |
+| 5.1 | Cấu trúc repository |
+| 5.2 | Academic API đang chạy |
+| 5.3 | LMS API đang chạy |
+| 5.4 | Hai database tách biệt |
+| 5.5 | Baseline Academic |
+| 5.6 | Baseline LMS |
+| 5.7 | Academic GET API |
+| 5.8 | LMS GET API |
+| 5.9 | Lượt baseline sync đầu tiên |
+| 5.10 | Không có email lệch ở baseline |
+| 5.11 | Cập nhật email SV003 tại Academic |
+| 5.12 | SV003 lệch dữ liệu trước Sync |
+| 5.13 | LMS vẫn giữ email SV003 cũ |
+| 5.14 | Sync cập nhật email SV003 |
+| 5.15 | Log đồng bộ email SV003 |
+| 5.16 | Không còn email lệch sau Sync |
+| 5.17 | Xác minh email SV003 mới tại LMS |
+| 5.18 | Kết quả chạy lặp full sync |
+| 5.19 | Log idempotency |
+| 5.20 | Thêm SV013 tại Academic |
+| 5.21 | LMS chưa có SV013 trước Sync |
+| 5.22 | Sync tạo SV013 tại LMS |
+| 5.23 | Đổi email SV002 trước khi LMS down |
+| 5.24 | Bật chế độ giả lập LMS down |
+| 5.25 | LMS trả HTTP 503 |
+| 5.26 | Kết quả full sync khi LMS down |
+| 5.27 | Log lỗi retryable |
+| 5.28 | Khôi phục LMS |
+| 5.29 | Kết quả chạy retry |
+| 5.30 | Log sau retry |
+| 5.31 | Xác minh SV002 sau retry |
+| 5.32 | Đối chiếu email SV002 và SV013 |
+| 5.33 | Đếm số bản ghi cuối |
 
 # Danh mục bảng
 

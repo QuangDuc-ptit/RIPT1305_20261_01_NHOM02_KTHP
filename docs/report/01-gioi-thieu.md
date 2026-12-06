@@ -14,7 +14,7 @@ Academic quản lý hồ sơ sinh viên và được chọn làm nơi có thẩm
 
 Bài toán là đồng bộ một chiều từ Academic sang LMS qua API/trình trung gian và ghi trạng thái từng bản ghi. Quy trình cần xử lý bản ghi mới, thay đổi, đã khớp và cho phép chạy bù lỗi tạm thời sau khi LMS phục hồi.
 
-Demo ghi nhận cập nhật email SV002, thêm SV013, LMS trả HTTP 503 và lượt retry sau phục hồi. Ảnh baseline được xem là trước kịch bản đổi email, không phải trước lần đồng bộ đầu tiên: log có lượt sync 12 hồ sơ trước các ảnh này. Chi tiết minh chứng nằm ở Chương 5.
+Demo ghi nhận Data Silos qua cập nhật email SV003 tại Academic trong khi LMS vẫn giữ giá trị cũ, sau đó đồng bộ và đối chiếu lại; thêm SV013; chạy lặp; và mô phỏng LMS trả HTTP 503 trước khi chạy retry sau phục hồi. SV002 được đổi email riêng trước kịch bản retry. Ảnh baseline ghi nhận dữ liệu ban đầu; lượt đồng bộ baseline đầu tiên có kết quả 12 `SUCCESS`. Chi tiết minh chứng nằm ở Chương 5.
 
 ## 1.3. Mục tiêu
 
@@ -41,7 +41,7 @@ Luồng đồng bộ một chiều; chưa có phân giải xung đột hai chi�
 
 Nhóm khảo sát API và schema, xác định Data Ownership rồi triển khai theo hợp đồng chung. Kiểm chứng kết hợp Postman (HTTP), MySQL Workbench (dữ liệu lưu) và terminal/JSONL (kết quả từng lượt).
 
-Kịch bản gồm mốc dữ liệu, cập nhật SV002, chạy lặp, thêm SV013, mô phỏng 503, khôi phục và retry. Kết quả được đối chiếu với log và ảnh trong `Ảnh báo cáo tích hợp`.
+Kịch bản gồm baseline, cập nhật SV003 để quan sát Data Silos trước và sau đồng bộ, chạy lặp, thêm SV013, đổi email SV002 để kiểm tra lỗi 503 giả lập và retry sau phục hồi. Kết quả được đối chiếu với log và 33 ảnh trong `docs/evidence/`.
 
 ## 1.6. Bố cục báo cáo
 
@@ -51,4 +51,4 @@ Chương 2 trình bày lý thuyết; Chương 3 phân tích và thiết kế; Ch
 > - Academic sở hữu hồ sơ sinh viên; LMS nhận dữ liệu sao chép để phục vụ nghiệp vụ học tập.
 > - Hai API và hai database độc lập được nối bằng Sync Service qua HTTP.
 > - Demo tập trung vào cập nhật, bản ghi mới, đồng bộ lặp và khôi phục sau lỗi 503.
-> - Các ảnh baseline cho thấy trạng thái trước kịch bản cập nhật email, không chứng minh trạng thái trước lần sync đầu tiên.
+> - Ảnh baseline ghi nhận dữ liệu khởi tạo; ảnh lượt sync đầu tiên cho thấy 12 bản ghi được đồng bộ thành công.

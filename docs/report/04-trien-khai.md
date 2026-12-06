@@ -12,7 +12,7 @@ Mô hình chạy trên Windows với Python, Flask và MySQL [4][5]. Academic d�
 | `lms/` | LMS Flask API, kết nối MySQL, schema và seed |
 | `sync/` | Sync Service, kiểm thử tự động và `logs/sync.jsonl` |
 | `docs/` | API contract, kiến trúc và cơ sở lý thuyết |
-| `Ảnh báo cáo tích hợp/` | 19 ảnh chụp các kịch bản demo |
+| `docs/evidence/` | 33 ảnh chụp các bước thiết lập, baseline và kịch bản demo |
 | `.env.example` | Mẫu cấu hình chung cho MySQL, API key, URL, retry và vị trí log |
 | `academic/.env.example` | Mẫu cấu hình MySQL riêng cho Academic |
 
