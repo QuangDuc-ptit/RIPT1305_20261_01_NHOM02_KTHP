@@ -1,4 +1,4 @@
-"""Change four Academic emails in TiDB to demonstrate pre-sync divergence."""
+"""Change four Academic emails in local MySQL to demonstrate pre-sync divergence."""
 
 from datetime import datetime, timezone
 
@@ -40,7 +40,7 @@ def make_inconsistency():
         connection.commit()
         for mssv, full_name, old_email, new_email in results:
             print(f"{mssv} | {full_name} | {old_email} -> {new_email}")
-        print("TiDB Academic email changes committed.")
+        print("local MySQL Academic email changes committed.")
     except Exception:
         connection.rollback()
         raise
@@ -53,5 +53,5 @@ if __name__ == "__main__":
         make_inconsistency()
     except pymysql.MySQLError:
         # Do not print connection details that may contain sensitive values.
-        print("Could not update Academic records in TiDB; transaction rolled back.")
+        print("Could not update Academic records in local MySQL; transaction rolled back.")
         raise SystemExit(1)
